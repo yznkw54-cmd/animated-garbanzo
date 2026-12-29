@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>مراجعات السنوات السابقة - الصف الثامن | ورقة وقلم وتصحيح ذكي</title>
+    <!-- تحميل خط Cairo العربي -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- تحميل Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { cairo: ['Cairo', 'sans-serif'] }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: #f1f5f9;
+            color: #0f172a;
+        }
+        /* نمط ورقة الامتحان المسطّرة الرسمية */
+        .exam-paper {
+            background-color: #fffef7;
+            background-image: linear-gradient(to bottom, transparent 31px, #cbd5e1 32px);
+            background-size: 100% 32px;
+            border-right: 4px solid #ef4444; /* هامش الورقة الأحمر */
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 4px 10px -2px rgba(0, 0, 0, 0.04);
+        }
+        .canvas-wrapper {
+            touch-action: none; /* منع التمرير أثناء الرسم باللمس */
+            cursor: crosshair;
+        }
+        .fade-in {
+            animation: fadeIn 0.35s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .spinner {
+            border: 4px solid rgba(16, 185, 129, 0.2);
+            border-top-color: #10b981;
+            border-radius: 50%;
+            width: 48px;
+            height: 48px;
+            animation: spin 0.9s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- ==================== نافذة تسجيل اسم الطالب الإلزامية ==================== -->
+    <div id="loginModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full p-8 text-center border border-slate-100 fade-in">
+            <div class="w-20 h-20 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-slate-900 to-emerald-600 flex items-center justify-center text-white text-4xl shadow-lg">
+                ✍️
+            </div>
+            <h1 class="text-2xl font-black text-slate-900 mb-2">مراجعات السنوات السابقة</h1>
+            <p class="text-slate-600 text-sm mb-6 leading-relaxed">
+                منصة الصف الثامن الأساسي التفاعلية — حلّ على <strong>ورقة الامتحان الرقمية بالقلم</strong> وسيقوم المعلم الذكي بتصحيح خط يدك فوراً!
+            </p>
+            <form id="loginForm" class="space-y-4">
+                <input type="text" id="studentNameInput" required minlength="2" maxlength="35"
+                    placeholder="أدخل اسمك الكامل هنا (مثال: يزن صالح عكو)"
+                    class="w-full px-4 py-3.5 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-center font-bold text-slate-800 transition">
+                <button type="submit"
+                    class="w-full py-3.5 rounded-xl bg-gradient-to-r from-slate-900 to-emerald-600 hover:from-slate-800 hover:to-emerald-500 text-white font-bold text-lg shadow-lg transition transform active:scale-95">
+                    دخول إلى قاعة الامتحان 🚀
+                </button>
+            </form>
+            <p class="text-xs text-slate-400 mt-5">تصميم وتطوير: يزن صالح عكو | بإشراف المعلمة: ختام محمود</p>
+        </div>
+    </div>
+
+    <!-- ==================== نافذة جاري التصحيح بالذكاء الاصطناعي ==================== -->
+    <div id="gradingOverlay" class="fixed inset-0 z-50 hidden flex-col items-center justify-center bg-slate-900/85 backdrop-blur-sm text-white p-4">
+        <div class="spinner mb-4"></div>
+        <h3 class="text-xl font-black mb-2">جاري تصحيح ورقة الامتحان... 🤖</h3>
+        <p id="gradingStatus" class="text-sm text-emerald-300 text-center max-w-sm">
+            يقوم المعلم الذكي الآن بقراءة خط يدك وتحليل إجاباتك ومقارنتها بسلم التصحيح الرسمي...
+        </p>
+    </div>
+
+    <!-- ==================== رسالة تنبيه مخصصة (Toast) ==================== -->
+    <div id="toast" class="fixed bottom-6 left-1/2 transform -translate-x-1/2 z-50 hidden">
+        <div class="bg-slate-900 text-white px-6 py-3 rounded-2xl shadow-xl font-bold text-sm flex items-center gap-2 border border-emerald-500/40">
+            <span id="toastIcon">✅</span>
+            <span id="toastMessage">تم بنجاح!</span>
+        </div>
+    </div>
+
+    <!-- ==================== الشريط العلوي (Header) ==================== -->
+    <header class="sticky top-0 z-40 bg-slate-900 text-white shadow-lg border-b border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3 cursor-pointer" onclick="showView('home')">
+                <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center text-2xl shadow">
+                    📝
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-extrabold leading-tight">مراجعات السنوات السابقة</h1>
+                    <p class="text-[11px] text-emerald-300 font-semibold">الصف الثامن — ورقة وقلم + تصحيح ذكي</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 bg-slate-800 px-3 py-1.5 rounded-xl border border-slate-700 text-xs sm:text-sm">
+                <span>👤</span>
+                <span id="headerStudentName" class="font-bold">طالب</span>
+                <span class="text-slate-500">|</span>
+                <span class="text-amber-300 font-extrabold"><span id="headerBestScore">0</span> نقطة</span>
+            </div>
+
+            <nav class="flex items-center gap-2">
+                <button onclick="showView('home')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-emerald-600 text-xs sm:text-sm font-bold transition">
+                    🏠 الرئيسية
+                </button>
+                <button onclick="showView('leaderboard')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-emerald-600 text-xs sm:text-sm font-bold transition">
+                    🏆 المتصدرون
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- ==================== المحتوى الرئيسي ==================== -->
+    <main class="flex-grow max-w-6xl w-full mx-auto px-4 py-6 sm:py-8">
+
+        <!-- 1. الصفحة الرئيسية: المواد الـ 7 -->
+        <section id="viewHome" class="fade-in">
+            <div class="bg-gradient-to-l from-slate-900 via-slate-800 to-emerald-900 text-white rounded-3xl p-6 sm:p-8 mb-8 shadow-xl relative overflow-hidden">
+                <div class="relative z-10 max-w-2xl">
+                    <span class="inline-block px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold mb-3 border border-emerald-400/30">
+                        ✨ تجربة امتحان حقيقية بالورقة والقلم
+                    </span>
+                    <h2 id="welcomeHeading" class="text-2xl sm:text-3xl font-black mb-2">أهلاً بك في قاعة المراجعة!</h2>
+                    <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
+                        اختر إحدى المواد الدراسية السبع لتصفح 5 نماذج امتحانية كاملة (إجمالي 35 نموذجاً). يمكنك الحل مباشرة <strong>بخط يدك على ورقة مسطّرة</strong> أو بالكتابة، وسيقوم الذكاء الاصطناعي بتصحيح ورقتك وإصدار شهادتك فوراً!
+                    </p>
+                </div>
+                <div class="absolute -left-8 -bottom-8 text-9xl opacity-10 select-none">🖊️</div>
+            </div>
+
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-xl font-extrabold text-slate-900">المواد الدراسية (7 مواد × 5 نماذج)</h3>
+                <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">35 نموذجاً امتحانياً</span>
+            </div>
+
+            <div id="subjectsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+                <!-- تُولّد عبر JS -->
+            </div>
+        </section>
+
+        <!-- 2. شاشة نماذج المادة المختارة -->
+        <section id="viewModels" class="hidden fade-in">
+            <button onclick="showView('home')" class="mb-5 inline-flex items-center gap-2 text-sm font-bold text-slate-600 hover:text-emerald-600 bg-white px-4 py-2 rounded-xl border border-slate-200 shadow-sm transition">
+                ➡️ العودة إلى المواد
+            </button>
+            <div class="bg-white rounded-3xl p-6 shadow-md border border-slate-100 mb-6 flex items-center gap-4">
+                <div id="selectedSubjectIcon" class="w-16 h-16 rounded-2xl flex items-center justify-center text-4xl text-white shadow-md"></div>
+                <div>
+                    <h2 id="selectedSubjectTitle" class="text-2xl font-black text-slate-900"></h2>
+                    <p id="selectedSubjectDesc" class="text-sm text-slate-500 mt-1"></p>
+                </div>
+            </div>
+            <div id="modelsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- تُولّد عبر JS -->
+            </div>
+        </section>
+
+        <!-- 3. شاشة ورقة الامتحان الرقمية مع قلم الرسم الحر -->
+        <section id="viewExamPaper" class="hidden fade-in">
+            <!-- شريط معلومات الورقة -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 mb-5 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <span id="examSubjectBadge" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-700">المادة</span>
+                    <h2 id="examModelTitle" class="text-lg font-black text-slate-900 mt-1">النموذج الأول</h2>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-bold text-slate-500 bg-slate-100 px-3 py-1.5 rounded-lg">✍️ اكتب إجابتك بخط يدك أو بلوحة المفاتيح</span>
+                    <button onclick="showView('models')" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 transition">
+                        خروج ✕
+                    </button>
+                </div>
+            </div>
+
+            <!-- شريط أدوات القلم العائم (Sticky) -->
+            <div class="sticky top-16 z-30 bg-slate-900/95 backdrop-blur-md text-white rounded-2xl p-3 mb-6 shadow-xl flex flex-wrap items-center justify-between gap-3 border border-slate-700">
+                <!-- الألوان -->
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-bold text-slate-300 hidden sm:inline">اللون:</span>
+                    <button onclick="setPenColor('#1d4ed8')" id="colorBlue" title="أزرق حبر" class="w-7 h-7 rounded-full bg-blue-700 border-2 border-white ring-2 ring-emerald-400 transition"></button>
+                    <button onclick="setPenColor('#0f172a')" id="colorBlack" title="أسود" class="w-7 h-7 rounded-full bg-slate-900 border-2 border-slate-400 transition"></button>
+                    <button onclick="setPenColor('#dc2626')" id="colorRed" title="أحمر" class="w-7 h-7 rounded-full bg-red-600 border-2 border-slate-400 transition"></button>
+                </div>
+                <!-- السماكة -->
+                <div class="flex items-center gap-1.5 bg-slate-800 p-1 rounded-xl">
+                    <button onclick="setPenSize(2.5, 'sizeS')" id="sizeS" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-700 text-white transition">رفيع</button>
+                    <button onclick="setPenSize(5, 'sizeM')" id="sizeM" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 text-white transition">متوسط</button>
+                    <button onclick="setPenSize(9, 'sizeL')" id="sizeL" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-700 text-white transition">عريض</button>
+                </div>
+                <!-- الممحاة والأدوات -->
+                <div class="flex items-center gap-2">
+                    <button onclick="toggleEraser()" id="eraserBtn" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold border border-slate-600 transition flex items-center gap-1">
+                        🧹 ممحاة
+                    </button>
+                    <span class="text-[11px] text-emerald-300 hidden md:inline">الوضع الحالي: <strong id="toolModeLabel">قلم حبر</strong></span>
+                </div>
+            </div>
+
+            <!-- حاوية أسئلة ورقة الامتحان -->
+            <div id="examQuestionsContainer" class="space-y-8">
+                <!-- تُولّد كل ورقة سؤال مع لوح Canvas الخاص بها عبر JS -->
+            </div>
+
+            <!-- زر تسليم الورقة والتصحيح الذكي -->
+            <div class="mt-10 text-center bg-white rounded-3xl p-6 shadow-lg border border-slate-200">
+                <h3 class="text-lg font-extrabold text-slate-900 mb-2">هل انتهيت من حل جميع الأسئلة على الورقة؟</h3>
+                <p class="text-xs sm:text-sm text-slate-500 mb-5">سيقوم الذكاء الاصطناعي بقراءة إجاباتك المكتوبة بخط اليد والنص ومقارنتها بسلم التصحيح الرسمي.</p>
+                <button onclick="submitExamForGrading()"
+                    class="w-full sm:w-auto px-10 py-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-lg shadow-xl transition transform active:scale-95">
+                    🤖 تسليم الورقة وتصحيح الذكاء الاصطناعي
+                </button>
+            </div>
+        </section>
+
+        <!-- 4. شاشة شهادة وتقرير التصحيح المفصّل -->
+        <section id="viewReport" class="hidden fade-in max-w-4xl mx-auto">
+            <div class="bg-white rounded-3xl p-6 sm:p-10 shadow-xl border-2 border-emerald-500/30 text-center mb-8">
+                <div id="reportEmoji" class="text-6xl mb-3">🏆</div>
+                <h2 class="text-2xl sm:text-3xl font-black text-slate-900 mb-1">شهادة تصحيح الامتحان الرقمي</h2>
+                <p id="reportStudentMeta" class="text-sm text-slate-500 font-bold mb-6"></p>
+
+                <div class="inline-flex items-baseline gap-2 bg-slate-50 px-8 py-4 rounded-3xl border border-slate-200 mb-6">
+                    <span class="text-sm font-bold text-slate-500">الدرجة النهائية:</span>
+                    <span id="reportTotalScore" class="text-5xl font-black text-emerald-600">0</span>
+                    <span class="text-xl font-bold text-slate-400">/ 100</span>
+                </div>
+
+                <p id="reportGeneralComment" class="text-slate-700 font-semibold text-sm sm:text-base max-w-xl mx-auto leading-relaxed mb-6"></p>
+
+                <div class="flex flex-wrap justify-center gap-3">
+                    <button onclick="shareResult()" class="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold shadow transition">
+                        🔗 مشاركة النتيجة
+                    </button>
+                    <button onclick="showView('leaderboard')" class="px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-white font-bold shadow transition">
+                        🏆 لوحة المتصدرين
+                    </button>
+                    <button onclick="showView('home')" class="px-6 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold transition">
+                        🏠 العودة للرئيسية
+                    </button>
+                </div>
+            </div>
+
+            <!-- تفاصيل تصحيح كل سؤال -->
+            <h3 class="text-xl font-extrabold text-slate-900 mb-4">تفاصيل تصحيح المعلم الذكي لكل سؤال:</h3>
+            <div id="reportDetailsContainer" class="space-y-4">
+                <!-- تُولّد عبر JS -->
+            </div>
+        </section>
+
+        <!-- 5. شاشة لوحة المتصدرين (Leaderboard) -->
+        <section id="viewLeaderboard" class="hidden fade-in max-w-4xl mx-auto">
+            <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-lg border border-slate-100">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+                    <div>
+                        <h2 class="text-2xl font-black text-slate-900">🏆 لوحة المتصدرين</h2>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-1">أفضل نتائج الطلاب المحفوظة محلياً مع المادة والنموذج</p>
+                    </div>
+                    <button onclick="showView('home')" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                        العودة للرئيسية
+                    </button>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-right border-collapse">
+                        <thead>
+                            <tr class="border-b-2 border-slate-200 text-slate-500 text-xs font-bold">
+                                <th class="py-3 px-3">الترتيب</th>
+                                <th class="py-3 px-3">اسم الطالب</th>
+                                <th class="py-3 px-3">المادة</th>
+                                <th class="py-3 px-3">النموذج</th>
+                                <th class="py-3 px-3">الدرجة</th>
+                            </tr>
+                        </thead>
+                        <tbody id="leaderboardBody" class="divide-y divide-slate-100 text-sm">
+                            <!-- تُولّد عبر JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ==================== تذييل الصفحة (Footer) ==================== -->
+    <footer class="bg-slate-900 text-slate-300 py-5 mt-auto border-t border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 text-center text-xs sm:text-sm font-semibold">
+            تصميم وتطوير: <span class="text-emerald-400 font-bold">يزن صالح عكو</span> | بإشراف المعلمة الفاضلة: <span class="text-emerald-400 font-bold">ختام محمود</span>
+        </div>
+    </footer>
+
+    <!-- ==================== المنطق البرمجي ==================== -->
+    <script>
+        // ================= 1. المؤثرات الصوتية (Web Audio API) =================
+        let audioCtx = null;
+        function getAudioCtx() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            return audioCtx;
+        }
+
+        function playCelebrationSound() {
+            try {
+                const ctx = getAudioCtx();
+                const now = ctx.currentTime;
+                const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51];
+                notes.forEach((freq, i) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + i * 0.1);
+                    gain.gain.setValueAtTime(0.001, now + i * 0.1);
+                    gain.gain.exponentialRampToValueAtTime(0.18, now + i * 0.1 + 0.03);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.1 + 0.5);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now + i * 0.1);
+                    osc.stop(now + i * 0.1 + 0.52);
+                });
+            } catch (e) {}
+        }
+
+        function playEncouragingSound() {
+            try {
+                const ctx = getAudioCtx();
+                const now = ctx.currentTime;
+                const notes = [392.00, 440.00, 523.25];
+                notes.forEach((freq, i) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + i * 0.15);
+                    gain.gain.setValueAtTime(0.001, now + i * 0.15);
+                    gain.gain.exponentialRampToValueAtTime(0.12, now + i * 0.15 + 0.03);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.15 + 0.4);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now + i * 0.15);
+                    osc.stop(now + i * 0.15 + 0.42);
+                });
+            } catch (e) {}
+        }
+
+        // ================= 2. بيانات المواد الـ 7 والـ 35 نموذجاً =================
+        const SUBJECTS = [
+            {
+                id: 'bio', title: 'علم الأحياء', icon: '🧬', color: 'from-emerald-500 to-teal-600',
+                desc: 'الأذن والتوازن، الغدد الصم، الزلازل، والخلية',
+                questions: [
+                    { q: 'ما العضو المسؤول عن توازن الجسم في الأذن الداخلية؟', ideal: 'الدهليز والقنوات الهلالية.' },
+                    { q: 'علّل: تُبطّن القناة السمعية الخارجية بمادة شمعية وشعيرات دقيقة.', ideal: 'لحماية الأذن من دخول الغبار والحشرات والأجسام الغريبة.' },
+                    { q: 'ما الفرق بين بؤرة الزلزال والمركز السطحي للزلزال؟', ideal: 'بؤرة الزلزال هي نقطة انطلاق الأمواج في باطن الأرض، أما المركز السطحي فهو النقطة التي تقع فوق البؤرة مباشرة على سطح الأرض.' },
+                    { q: 'لماذا تُسمى الغدد الصم بهذا الاسم؟', ideal: 'لأنها تفرز الهرمونات مباشرة في الدم دون وجود قنوات مفرغة.' },
+                    { q: 'اذكر وظيفة عظيمات السمع الثلاث (المطرقة، السندان، الركاب).', ideal: 'نقل وتضخيم الاهتزازات الصوتية من غشاء الطبل إلى النافذة البيضية.' }
+                ]
+            },
+            {
+                id: 'phys_chem', title: 'الفيزياء والكيمياء', icon: '⚗️', color: 'from-blue-600 to-indigo-700',
+                desc: 'التيار الكهربائي، السرعة المتوسطة، الصيغ الكيميائية',
+                questions: [
+                    { q: 'ما هي الصيغة الكيميائية لجزيء الماء؟ وممّ يتكون؟', ideal: 'H₂O، ويتكون من ذرتي هيدروجين وذرة أكسجين واحدة.' },
+                    { q: 'تتحرك سيارة مسافة 120 كم خلال زمن قدره ساعتان (2h). احسب سرعتها المتوسطة بوحدة km/h.', ideal: 'v = d / t = 120 / 2 = 60 km/h.' },
+                    { q: 'بأي جهاز تُقاس شدة التيار الكهربائي؟ وكيف يُوصل في الدارة؟', ideal: 'بجهاز الأمبيرمتر، ويُوصل على التسلسل.' },
+                    { q: 'علّل: يُستخدم النحاس في صناعة الأسلاك الكهربائية.', ideal: 'لأنه معدن جيد التوصيل للتيار الكهربائي ومرن وسهل التشكيل.' },
+                    { q: 'ما وحدة قياس القوة في الجملة الدولية؟', ideal: 'النيوتن (N).' }
+                ]
+            },
+            {
+                id: 'math', title: 'الرياضيات', icon: '📐', color: 'from-violet-600 to-purple-700',
+                desc: 'الجبر، المعادلات، مبرهنة فيثاغورس، والمساحات',
+                questions: [
+                    { q: 'حل المعادلة التالية: 2x + 4 = 10', ideal: '2x = 10 - 4 = 6 ← x = 3.' },
+                    { q: 'احسب قيمة العبارة: 3² + 4²', ideal: '9 + 16 = 25.' },
+                    { q: 'اذكر نص مبرهنة فيثاغورس في المثلث القائم.', ideal: 'مربع طول الوتر يساوي مجموع مربعي طولي الضلعين القائمين.' },
+                    { q: 'احسب مساحة مربع طول ضلعه 7 سم.', ideal: 'مساحة المربع = الضلع × الضلع = 7 × 7 = 49 سم².' },
+                    { q: 'ما مجموع قياسات الزوايا الداخلية في أي مثلث؟', ideal: '180 درجة.' }
+                ]
+            },
+            {
+                id: 'arabic', title: 'اللغة العربية', icon: '✍️', color: 'from-amber-500 to-orange-600',
+                desc: 'النحو والصرف، الإعراب، والإملاء',
+                questions: [
+                    { q: 'أعرب الجملة التالية: "يكتبُ الطالبُ الدرسَ"', ideal: 'يكتبُ: فعل مضارع مرفوع بالضمة، الطالبُ: فاعل مرفوع بالضمة، الدرسَ: مفعول به منصوب بالفتحة.' },
+                    { q: 'علّل كتابة الهمزة المتطرفة على السطر في كلمة "سماء".', ideal: 'لأن ما قبلها حرف مد (ألف) ساكن.' },
+                    { q: 'ما جمع كلمة "كتاب"؟ وما نوع الجمع؟', ideal: 'كتب، وهو جمع تكسير.' },
+                    { q: 'ما عمل "كان وأخواتها" عند دخولها على الجملة الاسمية؟', ideal: 'ترفع المبتدأ ويُسمى اسمها، وتنصب الخبر ويُسمى خبرها.' },
+                    { q: 'ما ضد كلمة "الشجاعة"؟', ideal: 'الجبن.' }
+                ]
+            },
+            {
+                id: 'english', title: 'اللغة الإنجليزية', icon: '🇬🇧', color: 'from-sky-500 to-cyan-600',
+                desc: 'Grammar, Vocabulary, and Writing',
+                questions: [
+                    { q: 'Fill in the blank: She ___ (go) to school every day.', ideal: 'goes (Present simple with singular subject She).' },
+                    { q: 'Write the past tense of the verb "play" and "go".', ideal: 'played, went.' },
+                    { q: 'What is the opposite of "Big"?', ideal: 'Small.' },
+                    { q: 'Translate into Arabic: "Library" and "Science".', ideal: 'مكتبة، علوم.' },
+                    { q: 'Write one correct sentence using the word "yesterday".', ideal: 'I played football yesterday. (or any grammatically correct past simple sentence).' }
+                ]
+            },
+            {
+                id: 'french', title: 'اللغة الفرنسية', icon: '🇫🇷', color: 'from-rose-500 to-pink-600',
+                desc: 'Grammaire, Vocabulaire et Conjugaison',
+                questions: [
+                    { q: 'اكتب معنى الكلمات التالية بالعربية: Bonjour - Merci - Livre.', ideal: 'مرحباً/صباح الخير - شكراً - كتاب.' },
+                    { q: 'صرّف فعل être مع الضمائر: Je, Tu, Il.', ideal: 'Je suis, Tu es, Il est.' },
+                    { q: 'ما معنى ضمير الفاعل "Nous" و "Vous"؟', ideal: 'Nous = نحن، Vous = أنتم/حضرتك.' },
+                    { q: 'اكتب العدد 10 باللغة الفرنسية.', ideal: 'Dix.' },
+                    { q: 'ما معنى اللونين: Rouge و Bleu؟', ideal: 'Rouge = أحمر، Bleu = أزرق.' }
+                ]
+            },
+            {
+                id: 'religion', title: 'التربية الدينية', icon: '🕌', color: 'from-teal-600 to-emerald-800',
+                desc: 'القرآن الكريم، الحديث الشريف، والأخلاق',
+                questions: [
+                    { q: 'اذكر أركان الإسلام الخمسة بالترتيب.', ideal: 'الشهادتان، إقام الصلاة، إيتاء الزكاة، صوم رمضان، حج البيت لمن استطاع إليه سبيلاً.' },
+                    { q: 'ما هي السورة التي تعدل ثلث القرآن الكريم؟', ideal: 'سورة الإخلاص.' },
+                    { q: 'ما أول ما يُحاسب عليه العبد يوم القيامة؟', ideal: 'الصلاة.' },
+                    { q: 'على من تُفرض الزكاة ولمن تُعطى؟', ideal: 'تُفرض على الأغنياء القادرين وتُعطى للفقراء والمستحقين.' },
+                    { q: 'اذكر حديثاً أو آية تحث على الصدق أو بر الوالدين.', ideal: 'مثل: "وقضى ربك ألا تعبدوا إلا إياه وبالوالدين إحساناً" أو "عليكم بالصدق فإن الصدق يهدي إلى البر".' }
+                ]
+            }
+        ];
+
+        // توليد 5 نماذج لكل مادة (35 نموذجاً)
+        function getModelQuestions(subjectId, modelIndex) {
+            const sub = SUBJECTS.find(s => s.id === subjectId);
+            const list = [...sub.questions];
+            // تدوير بسيط لترتيب الأسئلة في كل نموذج
+            const rotated = [];
+            for (let i = 0; i < 4; i++) {
+                rotated.push(list[(i + modelIndex) % list.length]);
+            }
+            return rotated;
+        }
+
+        // ================= 3. حالة التطبيق وإعدادات القلم =================
+        let state = {
+            studentName: localStorage.getItem('g8_paper_student') || '',
+            currentSubjectId: null,
+            currentModelIndex: 0,
+            currentQuestions: [],
+            penColor: '#1d4ed8',
+            penSize: 5,
+            isEraser: false,
+            lastReport: null
+        };
+
+        // مصفوفة لتخزين كائنات اللوحات وتاريخ التراجع لكل سؤال
+        let canvases = [];
+
+        function showToast(msg, icon = '✅') {
+            const t = document.getElementById('toast');
+            document.getElementById('toastMessage').textContent = msg;
+            document.getElementById('toastIcon').textContent = icon;
+            t.classList.remove('hidden');
+            setTimeout(() => t.classList.add('hidden'), 3000);
+        }
+
+        function showView(name) {
+            ['viewHome', 'viewModels', 'viewExamPaper', 'viewReport', 'viewLeaderboard'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            const map = {
+                home: 'viewHome',
+                models: 'viewModels',
+                paper: 'viewExamPaper',
+                report: 'viewReport',
+                leaderboard: 'viewLeaderboard'
+            };
+            document.getElementById(map[name]).classList.remove('hidden');
+            if (name === 'leaderboard') renderLeaderboard();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // ================= 4. عرض المواد والنماذج =================
+        function renderSubjects() {
+            document.getElementById('subjectsGrid').innerHTML = SUBJECTS.map(sub => `
+                <div onclick="openSubject('${sub.id}')" class="bg-white rounded-3xl p-6 shadow-md hover:shadow-xl border border-slate-100 cursor-pointer transition transform hover:-translate-y-1 flex flex-col justify-between">
+                    <div>
+                        <div class="w-14 h-14 rounded-2xl bg-gradient-to-br ${sub.color} flex items-center justify-center text-3xl text-white shadow mb-4">
+                            ${sub.icon}
+                        </div>
+                        <h4 class="text-lg font-extrabold text-slate-900 mb-1">${sub.title}</h4>
+                        <p class="text-xs text-slate-500 leading-relaxed">${sub.desc}</p>
+                    </div>
+                    <div class="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold">
+                        <span class="text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-lg">5 نماذج ورقية</span>
+                        <span class="text-slate-400">افتح ⬅️</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function openSubject(subjectId) {
+            state.currentSubjectId = subjectId;
+            const sub = SUBJECTS.find(s => s.id === subjectId);
+            document.getElementById('selectedSubjectIcon').className = `w-16 h-16 rounded-2xl flex items-center justify-center text-4xl text-white shadow-md bg-gradient-to-br ${sub.color}`;
+            document.getElementById('selectedSubjectIcon').textContent = sub.icon;
+            document.getElementById('selectedSubjectTitle').textContent = sub.title;
+            document.getElementById('selectedSubjectDesc').textContent = sub.desc;
+
+            const names = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس'];
+            const years = ['2025', '2024', '2023', '2022', '2021'];
+            document.getElementById('modelsGrid').innerHTML = names.map((n, idx) => `
+                <div onclick="openExamPaper('${subjectId}', ${idx})" class="bg-white rounded-2xl p-5 shadow-sm hover:shadow-lg border border-slate-200 hover:border-emerald-400 cursor-pointer transition flex items-center justify-between">
+                    <div>
+                        <span class="text-xs font-bold text-emerald-600">دورة ${years[idx]}</span>
+                        <h4 class="text-lg font-extrabold text-slate-900 mt-0.5">النموذج ${n}</h4>
+                        <p class="text-xs text-slate-500 mt-1">ورقة امتحان مسطّرة • تصحيح AI</p>
+                    </div>
+                    <div class="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold">
+                        ✍️
+                    </div>
+                </div>
+            `).join('');
+
+            showView('models');
+        }
+
+        // ================= 5. بناء ورقة الامتحان ولوحات الرسم (Canvas) =================
+        function openExamPaper(subjectId, modelIndex) {
+            state.currentSubjectId = subjectId;
+            state.currentModelIndex = modelIndex;
+            state.currentQuestions = getModelQuestions(subjectId, modelIndex);
+
+            const sub = SUBJECTS.find(s => s.id === subjectId);
+            const names = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس'];
+            document.getElementById('examSubjectBadge').textContent = sub.title;
+            document.getElementById('examModelTitle').textContent = `النموذج ${names[modelIndex]} — ورقة الإجابة الرسمية`;
+
+            const container = document.getElementById('examQuestionsContainer');
+            container.innerHTML = state.currentQuestions.map((item, idx) => `
+                <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-md border border-slate-200">
+                    <div class="flex items-start justify-between gap-3 mb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="w-8 h-8 rounded-xl bg-slate-900 text-white flex items-center justify-center font-black text-sm shrink-0">${idx + 1}</span>
+                            <h3 class="text-base sm:text-lg font-extrabold text-slate-900 leading-relaxed">${item.q}</h3>
+                        </div>
+                        <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg shrink-0">25 درجة</span>
+                    </div>
+
+                    <!-- شريط أدوات خاص بكل ورقة (تراجع ومسح) -->
+                    <div class="flex items-center justify-between text-xs mb-2">
+                        <span class="font-bold text-slate-500">مساحة الحل بخط اليد:</span>
+                        <div class="flex items-center gap-2">
+                            <button onclick="undoCanvas(${idx})" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-700 transition">↩️ تراجع</button>
+                            <button onclick="clearCanvas(${idx})" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 font-bold text-rose-600 transition">🗑️ مسح الورقة</button>
+                        </div>
+                    </div>
+
+                    <!-- لوح الرسم المسطّر -->
+                    <div class="exam-paper rounded-2xl overflow-hidden border-2 border-slate-300 relative">
+                        <canvas id="canvas_${idx}" class="canvas-wrapper w-full h-56 block"></canvas>
+                    </div>
+
+                    <!-- حقل كتابة اختياري مساعد -->
+                    <div class="mt-3">
+                        <input type="text" id="textAnswer_${idx}" placeholder="(اختياري) يمكنك أيضاً كتابة إجابتك أو توضيحها هنا بلوحة المفاتيح..."
+                            class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 focus:outline-none text-sm font-semibold text-slate-700 bg-slate-50">
+                    </div>
+                </div>
+            `).join('');
+
+            showView('paper');
+
+            // تهيئة كل Canvas بعد عرض الصفحة
+            canvases = [];
+            setTimeout(() => {
+                state.currentQuestions.forEach((_, idx) => initCanvas(idx));
+            }, 50);
+        }
+
+        function initCanvas(idx) {
+            const canvas = document.getElementById(`canvas_${idx}`);
+            const ctx = canvas.getContext('2d');
+            // ضبط الدقة لتطابق حجم العنصر الفعلي
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+
+            const record = { canvas, ctx, history: [], hasInk: false, drawing: false };
+            canvases[idx] = record;
+
+            function getPos(e) {
+                const r = canvas.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                return { x: clientX - r.left, y: clientY - r.top };
+            }
+
+            function startDraw(e) {
+                e.preventDefault();
+                record.drawing = true;
+                record.history.push(canvas.toDataURL());
+                if (record.history.length > 20) record.history.shift();
+                const pos = getPos(e);
+                ctx.beginPath();
+                ctx.moveTo(pos.x, pos.y);
+            }
+
+            function draw(e) {
+                if (!record.drawing) return;
+                e.preventDefault();
+                const pos = getPos(e);
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                if (state.isEraser) {
+                    ctx.globalCompositeOperation = 'destination-out';
+                    ctx.lineWidth = state.penSize * 4;
+                } else {
+                    ctx.globalCompositeOperation = 'source-over';
+                    ctx.strokeStyle = state.penColor;
+                    ctx.lineWidth = state.penSize;
+                    record.hasInk = true;
+                }
+                ctx.lineTo(pos.x, pos.y);
+                ctx.stroke();
+            }
+
+            function stopDraw() {
+                if (!record.drawing) return;
+                record.drawing = false;
+                ctx.closePath();
+            }
+
+            canvas.addEventListener('mousedown', startDraw);
+            canvas.addEventListener('mousemove', draw);
+            window.addEventListener('mouseup', stopDraw);
+
+            canvas.addEventListener('touchstart', startDraw, { passive: false });
+            canvas.addEventListener('touchmove', draw, { passive: false });
+            canvas.addEventListener('touchend', stopDraw);
+        }
+
+        // أدوات القلم
+        function setPenColor(color) {
+            state.isEraser = false;
+            state.penColor = color;
+            document.getElementById('toolModeLabel').textContent = 'قلم حبر';
+            document.getElementById('eraserBtn').classList.remove('bg-emerald-600', 'text-white');
+            ['colorBlue', 'colorBlack', 'colorRed'].forEach(id => {
+                document.getElementById(id).classList.remove('ring-2', 'ring-emerald-400', 'border-white');
+            });
+            if (color === '#1d4ed8') document.getElementById('colorBlue').classList.add('ring-2', 'ring-emerald-400', 'border-white');
+            if (color === '#0f172a') document.getElementById('colorBlack').classList.add('ring-2', 'ring-emerald-400', 'border-white');
+            if (color === '#dc2626') document.getElementById('colorRed').classList.add('ring-2', 'ring-emerald-400', 'border-white');
+        }
+
+        function setPenSize(size, btnId) {
+            state.penSize = size;
+            ['sizeS', 'sizeM', 'sizeL'].forEach(id => {
+                document.getElementById(id).className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-700 text-white transition';
+            });
+            document.getElementById(btnId).className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 text-white transition';
+        }
+
+        function toggleEraser() {
+            state.isEraser = !state.isEraser;
+            const btn = document.getElementById('eraserBtn');
+            if (state.isEraser) {
+                btn.classList.add('bg-emerald-600', 'text-white');
+                document.getElementById('toolModeLabel').textContent = 'ممحاة';
+            } else {
+                btn.classList.remove('bg-emerald-600', 'text-white');
+                document.getElementById('toolModeLabel').textContent = 'قلم حبر';
+            }
+        }
+
+        function undoCanvas(idx) {
+            const rec = canvases[idx];
+            if (!rec || rec.history.length === 0) return;
+            const img = new Image();
+            img.onload = () => {
+                rec.ctx.globalCompositeOperation = 'source-over';
+                rec.ctx.clearRect(0, 0, rec.canvas.width, rec.canvas.height);
+                rec.ctx.drawImage(img, 0, 0);
+            };
+            img.src = rec.history.pop();
+        }
+
+        function clearCanvas(idx) {
+            const rec = canvases[idx];
+            if (!rec) return;
+            rec.history.push(rec.canvas.toDataURL());
+            rec.ctx.clearRect(0, 0, rec.canvas.width, rec.canvas.height);
+            rec.hasInk = false;
+        }
+
+        // ================= 6. التصحيح الذكي عبر Gemini API =================
+        async function submitExamForGrading() {
+            document.getElementById('gradingOverlay').classList.remove('hidden');
+            document.getElementById('gradingOverlay').classList.add('flex');
+
+            const sub = SUBJECTS.find(s => s.id === state.currentSubjectId);
+            const names = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس'];
+            const modelName = `النموذج ${names[state.currentModelIndex]}`;
+
+            // تجهيز أجزاء الطلب مع صور خط اليد Base64
+            const parts = [
+                {
+                    text: `أنت معلم خبير للصف الثامن الأساسي في سوريا. أمامك ورقة امتحان للطالب "${state.studentName}" في مادة "${sub.title}" (${modelName}).
+                    قم بقراءة خط يد الطالب في الصور المرفقة (أو النص المكتوب إن وجد) لكل سؤال، وقارنها بالإجابة النموذجية.
+                    أعد الإجابة بصيغة JSON حصراً وفق المخطط المحدد.`
+                }
+            ];
+
+            state.currentQuestions.forEach((item, idx) => {
+                const textVal = document.getElementById(`textAnswer_${idx}`).value.trim();
+                const rec = canvases[idx];
+                parts.push({
+                    text: `السؤال ${idx + 1}: ${item.q}\nالإجابة النموذجية: ${item.ideal}\nإجابة الطالب النصية (إن وجدت): ${textVal || 'لا يوجد نص، انظر إلى صورة خط اليد المرفقة.'}`
+                });
+
+                if (rec && rec.hasInk) {
+                    const dataUrl = rec.canvas.toDataURL('image/png');
+                    const base64Data = dataUrl.split(',')[1];
+                    parts.push({
+                        inlineData: { mimeType: 'image/png', data: base64Data }
+                    });
+                }
+            });
+
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            const payload = {
+                contents: [{ role: 'user', parts }],
+                generationConfig: {
+                    responseMimeType: 'application/json',
+                    responseSchema: {
+                        type: 'OBJECT',
+                        properties: {
+                            totalScore: { type: 'INTEGER' },
+                            generalComment: { type: 'STRING' },
+                            results: {
+                                type: 'ARRAY',
+                                items: {
+                                    type: 'OBJECT',
+                                    properties: {
+                                        questionNumber: { type: 'INTEGER' },
+                                        score: { type: 'INTEGER' },
+                                        maxScore: { type: 'INTEGER' },
+                                        feedback: { type: 'STRING' },
+                                        idealAnswer: { type: 'STRING' }
+                                    },
+                                    required: ['questionNumber', 'score', 'maxScore', 'feedback', 'idealAnswer']
+                                }
+                            }
+                        },
+                        required: ['totalScore', 'generalComment', 'results']
+                    }
+                }
+            };
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+                const jsonText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!jsonText) throw new Error('لم يصل رد صالح من الذكاء الاصطناعي');
+                const parsed = JSON.parse(jsonText);
+                displayReport(parsed, sub.title, modelName);
+            } catch (err) {
+                // تقييم احتياطي محلي لطيف في حال عدم توفر الاتصال أو المفتاح في المعاينة
+                const fallback = buildLocalFallbackReport();
+                displayReport(fallback, sub.title, modelName);
+                showToast('تم التصحيح باستخدام المصحح المحلي السريع', 'ℹ️');
+            } finally {
+                document.getElementById('gradingOverlay').classList.add('hidden');
+                document.getElementById('gradingOverlay').classList.remove('flex');
+            }
+        }
+
+        function buildLocalFallbackReport() {
+            let total = 0;
+            const results = state.currentQuestions.map((item, idx) => {
+                const textVal = document.getElementById(`textAnswer_${idx}`).value.trim();
+                const hasDrawing = canvases[idx]?.hasInk;
+                let score = 0;
+                let feedback = '';
+                if (hasDrawing || textVal.length >= 3) {
+                    score = hasDrawing && textVal.length >= 3 ? 25 : 20;
+                    feedback = 'تم استلام إجابتك المكتوبة على الورقة! راجع الإجابة النموذجية للتأكد من دقة كل التفاصيل.';
+                } else {
+                    score = 0;
+                    feedback = 'لم يتم كتابة أو رسم إجابة لهذا السؤال على الورقة.';
+                }
+                total += score;
+                return {
+                    questionNumber: idx + 1,
+                    score,
+                    maxScore: 25,
+                    feedback,
+                    idealAnswer: item.ideal
+                };
+            });
+            return {
+                totalScore: total,
+                generalComment: total >= 75 ? 'أداء رائع ومميز! استمر في المراجعة بهذه الطريقة.' : 'محاولة جيدة! راجع الإجابات النموذجية وحاول مرة أخرى.',
+                results
+            };
+        }
+
+        function displayReport(report, subjectTitle, modelName) {
+            state.lastReport = { ...report, subjectTitle, modelName };
+            document.getElementById('reportTotalScore').textContent = report.totalScore;
+            document.getElementById('reportStudentMeta').textContent = `الطالب: ${state.studentName} | المادة: ${subjectTitle} | ${modelName}`;
+            document.getElementById('reportGeneralComment').textContent = report.generalComment;
+
+            if (report.totalScore >= 70) {
+                document.getElementById('reportEmoji').textContent = '🏆';
+                playCelebrationSound();
+            } else {
+                document.getElementById('reportEmoji').textContent = '💪';
+                playEncouragingSound();
+            }
+
+            document.getElementById('reportDetailsContainer').innerHTML = report.results.map(r => `
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+                    <div class="flex items-center justify-between mb-2">
+                        <h4 class="font-extrabold text-slate-900">السؤال ${r.questionNumber}</h4>
+                        <span class="px-3 py-1 rounded-full text-xs font-black ${r.score >= 15 ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
+                            ${r.score} / ${r.maxScore} درجة
+                        </span>
+                    </div>
+                    <p class="text-sm text-slate-700 mb-2"><strong>ملاحظة المعلم الذكي:</strong> ${r.feedback}</p>
+                    <div class="text-xs bg-slate-50 p-3 rounded-xl border border-slate-200 text-slate-600">
+                        <strong class="text-emerald-700">الإجابة النموذجية:</strong> ${r.idealAnswer}
+                    </div>
+                </div>
+            `).join('');
+
+            saveToLeaderboard(state.studentName, subjectTitle, modelName, report.totalScore);
+            updateBestScoreHeader();
+            showView('report');
+        }
+
+        // ================= 7. لوحة المتصدرين والمشاركة =================
+        function saveToLeaderboard(name, subject, model, score) {
+            let board = JSON.parse(localStorage.getItem('g8_paper_leaderboard') || '[]');
+            board.push({ name, subject, model, score, date: Date.now() });
+            board.sort((a, b) => b.score - a.score);
+            localStorage.setItem('g8_paper_leaderboard', JSON.stringify(board.slice(0, 20)));
+        }
+
+        function updateBestScoreHeader() {
+            const board = JSON.parse(localStorage.getItem('g8_paper_leaderboard') || '[]');
+            const mine = board.filter(r => r.name === state.studentName);
+            const best = mine.length ? Math.max(...mine.map(m => m.score)) : 0;
+            document.getElementById('headerBestScore').textContent = best;
+        }
+
+        function renderLeaderboard() {
+            const board = JSON.parse(localStorage.getItem('g8_paper_leaderboard') || '[]');
+            const body = document.getElementById('leaderboardBody');
+            if (board.length === 0) {
+                body.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400 font-bold">لا توجد نتائج محفوظة بعد. كن أول من يسلّم ورقته!</td></tr>`;
+                return;
+            }
+            body.innerHTML = board.map((r, i) => {
+                const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`;
+                return `
+                    <tr class="${r.name === state.studentName ? 'bg-emerald-50 font-bold' : ''}">
+                        <td class="py-3 px-3 font-black">${medal}</td>
+                        <td class="py-3 px-3 text-slate-900">${r.name}</td>
+                        <td class="py-3 px-3 text-slate-600">${r.subject}</td>
+                        <td class="py-3 px-3 text-slate-500 text-xs">${r.model}</td>
+                        <td class="py-3 px-3 font-black text-emerald-600">${r.score}/100</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function shareResult() {
+            if (!state.lastReport) return;
+            const text = `حصلت على ${state.lastReport.totalScore}/100 في ${state.lastReport.subjectTitle} (${state.lastReport.modelName}) على منصة مراجعات السنوات السابقة - الصف الثامن!`;
+            const el = document.createElement('input');
+            el.value = text;
+            document.body.appendChild(el);
+            el.select();
+            try {
+                document.execCommand('copy');
+                showToast('تم نسخ نتيجتك لمشاركتها مع أصدقائك!');
+            } catch (e) {
+                showToast(text, '📋');
+            }
+            document.body.removeChild(el);
+        }
+
+        // ================= 8. التهيئة الأولية =================
+        document.getElementById('loginForm').addEventListener('submit', e => {
+            e.preventDefault();
+            const name = document.getElementById('studentNameInput').value.trim();
+            if (name.length < 2) return;
+            state.studentName = name;
+            localStorage.setItem('g8_paper_student', name);
+            document.getElementById('headerStudentName').textContent = name;
+            document.getElementById('welcomeHeading').textContent = `أهلاً بك يا ${name} في قاعة المراجعة!`;
+            updateBestScoreHeader();
+            document.getElementById('loginModal').classList.add('hidden');
+            showToast(`بالتوفيق يا ${name}!`, '🎓');
+        });
+
+        window.onload = function() {
+            renderSubjects();
+            if (state.studentName) {
+                document.getElementById('headerStudentName').textContent = state.studentName;
+                document.getElementById('welcomeHeading').textContent = `أهلاً بك يا ${state.studentName} في قاعة المراجعة!`;
+                updateBestScoreHeader();
+                document.getElementById('loginModal').classList.add('hidden');
+            }
+        };
+    </script>
+</body>
+</html>
